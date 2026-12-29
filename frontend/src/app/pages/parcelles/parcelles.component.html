@@ -1,0 +1,46 @@
+<h1>Parcelles</h1>
+@if (erreur()) { <p class="message erreur" role="alert">{{ erreur() }}</p> }
+@if (succes()) { <p class="message succes" role="status">{{ succes() }}</p> }
+
+<div class="colonnes">
+  <form class="carte" #f="ngForm" (ngSubmit)="enregistrer(f)">
+    <h2>{{ formulaire.id ? 'Modifier la parcelle' : 'Ajouter une parcelle' }}</h2>
+    <label>Nom <input name="nom" [(ngModel)]="formulaire.nom" required maxlength="255" pattern=".*\S.*"></label>
+    <label>Surface (ha) <input name="surface" type="number" step="any" min="0.01" max="10000" [(ngModel)]="formulaire.surface" required></label>
+    <details>
+      <summary>Réglages de l'olivier et du sol</summary>
+      <label>Coefficient cultural Kc <input name="kc" type="number" step="any" min="0.1" max="1.5" [(ngModel)]="formulaire.kc" required></label>
+      <label>Profondeur des racines (m) <input name="racines" type="number" step="any" min="0.1" max="3" [(ngModel)]="formulaire.profondeurRacines" required></label>
+      <label>Capacité au champ (%) <input name="capacite" type="number" step="any" min="1" max="60" [(ngModel)]="formulaire.capaciteChamp" required></label>
+      <label>Point de flétrissement (%) <input name="fletrissement" type="number" step="any" min="0" max="50" [(ngModel)]="formulaire.pointFletrissement" required></label>
+      <label>Fraction utilisable sans stress <input name="fraction" type="number" step="any" min="0.1" max="0.8" [(ngModel)]="formulaire.fractionEpuisement" required></label>
+      <label>Efficience de l'irrigation <input name="efficience" type="number" step="any" min="0.3" max="1" [(ngModel)]="formulaire.efficience" required></label>
+    </details>
+    <div class="actions">
+      <button [disabled]="f.invalid">Enregistrer</button>
+      @if (formulaire.id) { <button type="button" class="secondaire" (click)="annuler()">Annuler</button> }
+    </div>
+  </form>
+
+  <div class="tableau">
+    <table>
+      <thead><tr><th>Nom</th><th class="nombre">Surface</th><th class="nombre">Kc</th><th class="nombre">Racines</th><th>Actions</th></tr></thead>
+      <tbody>
+        @for (p of parcelles(); track p.id) {
+          <tr>
+            <td>{{ p.nom }}</td>
+            <td class="nombre">{{ p.surface | number }} ha</td>
+            <td class="nombre">{{ p.kc | number }}</td>
+            <td class="nombre">{{ p.profondeurRacines | number }} m</td>
+            <td class="boutons">
+              <button class="lien" (click)="modifier(p)" [attr.aria-label]="'Modifier ' + p.nom">Modifier</button>
+              <button class="lien danger" (click)="supprimer(p)" [attr.aria-label]="'Supprimer ' + p.nom">Supprimer</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vide">{{ parcelles() ? 'Aucune parcelle.' : erreur() ? '' : 'Chargement…' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

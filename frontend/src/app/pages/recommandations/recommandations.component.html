@@ -1,0 +1,98 @@
+<h1>Recommandations</h1>
+@if (erreur()) { <p class="message erreur" role="alert">{{ erreur() }}</p> }
+
+@if (parcelles()?.length === 0) {
+  <p class="vide">Aucune parcelle. <a routerLink="/parcelles">Ajouter une première parcelle</a></p>
+} @else {
+  <form class="filtres" (ngSubmit)="generer()">
+    <label>Parcelle
+      <select name="parcelle" [(ngModel)]="parcelleId" (ngModelChange)="changerParcelle()" [disabled]="enCours()">
+        @for (p of parcelles(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+      </select>
+    </label>
+    <label>Modèle
+      <select name="modele" [(ngModel)]="versionModele" [disabled]="enCours()">
+        <option value="v2">v2 – climat et sol</option>
+        <option value="v1">v1 – climat seul</option>
+      </select>
+    </label>
+    <button [disabled]="!parcelleId || enCours()">{{ enCours() ? 'Calcul…' : "Calculer l'eau à apporter" }}</button>
+    <button type="button" class="secondaire" [disabled]="!parcelleId || enCours()" (click)="comparer()">Comparer v1 et v2</button>
+  </form>
+}
+
+@if (resultat(); as r) {
+  <section class="carte resultat" aria-live="polite">
+    <h2>À apporter sur les 7 prochains jours</h2>
+    <p class="quantite">{{ r.quantiteEau | number: '1.0-1' }} <small>m³</small></p>
+    <span class="badge" [class.alerte]="r.fiabilite === 'DEGRADEE'">Fiabilité {{ r.fiabilite === 'DEGRADEE' ? 'dégradée' : 'normale' }}</span>
+    <p>{{ r.justification }}</p>
+    <details><summary>Mesures et réglages utilisés</summary><p class="discret">{{ r.parametresUtilises }}</p></details>
+  </section>
+}
+
+@if (comparaison().length) {
+  <section class="carte" aria-live="polite">
+    <h2>Comparaison des modèles</h2>
+    @for (c of comparaison(); track c.versionModele) {
+      <div class="barre">
+        <strong>{{ c.versionModele }}</strong>
+        @if (c.quantiteEau !== null) {
+          <span class="piste"><span [class.v1]="c.versionModele === 'v1'" [style.width.%]="largeur(c.quantiteEau)"></span></span>
+          <strong>{{ c.quantiteEau | number: '1.0-1' }} m³</strong>
+        }
+        <p>{{ c.message }}</p>
+      </div>
+    }
+  </section>
+}
+
+<section>
+  <h2>Historique</h2>
+  <div class="tableau">
+    <table>
+      <thead><tr><th>Date</th><th>Modèle</th><th class="nombre">Eau</th><th>Fiabilité</th><th>Explication</th></tr></thead>
+      <tbody>
+        @for (r of historique()?.content; track r.id) {
+          <tr>
+            <td>{{ r.dateCalcul | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ r.versionModele }}</td>
+            <td class="nombre">{{ r.quantiteEau | number: '1.0-1' }} m³</td>
+            <td><span class="badge" [class.alerte]="r.fiabilite === 'DEGRADEE'">{{ r.fiabilite === 'DEGRADEE' ? 'Dégradée' : 'Normale' }}</span></td>
+            <td class="texte"><details><summary>Pourquoi ?</summary>{{ r.justification }}</details></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vide">Aucune recommandation pour le moment.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (historique()?.page; as p) {
+    @if (p.totalPages > 1) {
+      <div class="pagination">
+        <button class="secondaire" [disabled]="p.number === 0" (click)="chargerHistorique(p.number - 1)">Précédent</button>
+        <span>Page {{ p.number + 1 }} sur {{ p.totalPages }}</span>
+        <button class="secondaire" [disabled]="p.number + 1 >= p.totalPages" (click)="chargerHistorique(p.number + 1)">Suivant</button>
+      </div>
+    }
+  }
+</section>
+
+<section>
+  <h2>Modèles disponibles</h2>
+  <div class="tableau">
+    <table>
+      <thead><tr><th>Version</th><th>Type</th><th>Paramétré le</th><th>Précision</th></tr></thead>
+      <tbody>
+        @for (m of modeles(); track m.id) {
+          <tr>
+            <td>{{ m.version }}</td>
+            <td>{{ m.type === 'BILAN_HYDRIQUE_SOL' ? 'Bilan hydrique avec le sol' : 'Bilan hydrique climatique' }}</td>
+            <td>{{ m.dateApprentissage | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ m.precision === null ? 'Non évaluée' : (m.precision | number) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

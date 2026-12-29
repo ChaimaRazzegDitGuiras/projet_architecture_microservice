@@ -1,0 +1,4 @@
+{
+  "/collecte": { "target": "http://localhost:9999" },
+  "/analyse": { "target": "http://localhost:9999" }
+}

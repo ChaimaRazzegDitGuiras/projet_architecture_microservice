@@ -1,0 +1,62 @@
+<h1>Tableau de bord</h1>
+
+<dl class="chiffres">
+  <div><dt>Parcelles</dt><dd>{{ situations()?.length ?? '–' }}</dd></div>
+  <div><dt>Capteurs</dt><dd>{{ nombreCapteurs() ?? '–' }}</dd></div>
+  <div><dt>Observations</dt><dd>{{ observations()?.page?.totalElements ?? '–' }}</dd></div>
+</dl>
+
+<section>
+  <h2>Eau à apporter par parcelle</h2>
+  @if (erreurAnalyse()) {
+    <p class="message erreur" role="alert">Analyse : {{ erreurAnalyse() }}</p>
+  } @else if (!situations()) {
+    <p class="vide">Chargement…</p>
+  } @else {
+    <div class="grille">
+      @for (s of situations(); track s.parcelle.id) {
+        <article class="carte">
+          <h3>{{ s.parcelle.nom }}</h3>
+          <p class="discret">{{ s.parcelle.surface | number }} ha</p>
+          @if (s.derniere; as r) {
+            <p class="quantite">{{ r.quantiteEau | number: '1.0-1' }} <small>m³ pour 7 jours</small></p>
+            <p class="discret">Calculé le {{ r.dateCalcul | date: 'dd/MM/yyyy HH:mm' }} avec {{ r.versionModele }}</p>
+            @if (r.fiabilite === 'DEGRADEE') {
+              <span class="badge alerte">Fiabilité dégradée</span>
+            }
+          } @else {
+            <p>Pas encore de recommandation.</p>
+          }
+          <a routerLink="/recommandations" [queryParams]="{ parcelle: s.parcelle.id }">Voir l'analyse</a>
+        </article>
+      } @empty {
+        <p class="vide">Aucune parcelle. <a routerLink="/parcelles">Ajouter une première parcelle</a></p>
+      }
+    </div>
+  }
+</section>
+
+<section>
+  <h2>Dernières observations</h2>
+  @if (erreurCollecte()) {
+    <p class="message erreur" role="alert">Collecte : {{ erreurCollecte() }}</p>
+  } @else {
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Date</th><th>Parcelle</th><th>Mesure</th><th class="nombre">Valeur</th></tr></thead>
+        <tbody>
+          @for (o of observations()?.content; track o.id) {
+            <tr>
+              <td>{{ o.date | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ nomParcelle(o.parcelleId) }}</td>
+              <td>{{ types[o.typeCapteur].nom }}</td>
+              <td class="nombre">{{ o.valeur | number }} {{ o.unite }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="vide">{{ observations() ? 'Aucune observation.' : 'Chargement…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -1,0 +1,66 @@
+<h1>Observations</h1>
+@if (erreur()) { <p class="message erreur" role="alert">{{ erreur() }}</p> }
+@if (succes()) { <p class="message succes" role="status">{{ succes() }}</p> }
+
+<div class="colonnes">
+  <form class="carte" #f="ngForm" (ngSubmit)="ajouter(f)">
+    <h2>Ajouter une mesure</h2>
+    <label>Capteur
+      <select name="capteur" [(ngModel)]="formulaire.capteur" required>
+        <option [ngValue]="null" disabled>Choisir un capteur</option>
+        @for (c of capteurs(); track c.id) { <option [ngValue]="c">{{ nomCapteur(c) }}</option> }
+      </select>
+    </label>
+    <label>Valeur {{ formulaire.capteur ? '(' + types[formulaire.capteur.type].unite + ')' : '' }}
+      <input name="valeur" type="number" step="any" min="0" [max]="formulaire.capteur ? types[formulaire.capteur.type].max : 500"
+        [(ngModel)]="formulaire.valeur" required>
+    </label>
+    <label>Date (vide = maintenant) <input name="date" type="datetime-local" [(ngModel)]="formulaire.date"></label>
+    <div class="actions"><button [disabled]="f.invalid">Enregistrer</button></div>
+  </form>
+
+  <div>
+    <form class="filtres" (ngSubmit)="charger()">
+      <label>Parcelle
+        <select name="filtreParcelle" [(ngModel)]="filtres.parcelleId" (ngModelChange)="charger()">
+          <option [ngValue]="null">Toutes</option>
+          @for (p of parcelles(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+        </select>
+      </label>
+      <label>Capteur
+        <select name="filtreCapteur" [(ngModel)]="filtres.capteurId" (ngModelChange)="charger()">
+          <option [ngValue]="null">Tous</option>
+          @for (c of capteurs(); track c.id) { <option [ngValue]="c.id">{{ nomCapteur(c) }}</option> }
+        </select>
+      </label>
+      <label>Du <input name="debut" type="date" [(ngModel)]="filtres.debut" (ngModelChange)="charger()"></label>
+      <label>Au <input name="fin" type="date" [(ngModel)]="filtres.fin" (ngModelChange)="charger()"></label>
+    </form>
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Date</th><th>Parcelle</th><th>Mesure</th><th class="nombre">Valeur</th></tr></thead>
+        <tbody>
+          @for (o of observations()?.content; track o.id) {
+            <tr>
+              <td>{{ o.date | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ nomParcelle(o.parcelleId) }}</td>
+              <td>{{ types[o.typeCapteur].nom }}</td>
+              <td class="nombre">{{ o.valeur | number }} {{ o.unite }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="vide">{{ observations() ? 'Aucune observation trouvée.' : erreur() ? '' : 'Chargement…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (observations()?.page; as p) {
+      @if (p.totalPages > 1) {
+        <div class="pagination">
+          <button class="secondaire" [disabled]="p.number === 0" (click)="charger(p.number - 1)">Précédent</button>
+          <span>Page {{ p.number + 1 }} sur {{ p.totalPages }}</span>
+          <button class="secondaire" [disabled]="p.number + 1 >= p.totalPages" (click)="charger(p.number + 1)">Suivant</button>
+        </div>
+      }
+    }
+  </div>
+</div>

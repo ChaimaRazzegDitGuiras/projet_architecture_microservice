@@ -1,0 +1,64 @@
+<h1>Capteurs</h1>
+@if (erreur()) { <p class="message erreur" role="alert">{{ erreur() }}</p> }
+@if (succes()) { <p class="message succes" role="status">{{ succes() }}</p> }
+
+<div class="colonnes">
+  <form class="carte" #f="ngForm" (ngSubmit)="enregistrer(f)">
+    <h2>{{ formulaire.id ? 'Modifier le capteur' : 'Ajouter un capteur' }}</h2>
+    <label>Type
+      <select name="type" [(ngModel)]="formulaire.type" required>
+        @for (t of codesTypes; track t) { <option [value]="t">{{ types[t].nom }} ({{ types[t].unite }})</option> }
+      </select>
+    </label>
+    <label>Parcelle
+      <select name="parcelle" [(ngModel)]="formulaire.parcelleId" required>
+        <option [ngValue]="null" disabled>Choisir une parcelle</option>
+        @for (p of parcelles(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+      </select>
+    </label>
+    <label>Localisation <input name="localisation" [(ngModel)]="formulaire.localisation" required maxlength="255" pattern=".*\S.*" placeholder="Rang 3, côté nord"></label>
+    <div class="actions">
+      <button [disabled]="f.invalid">Enregistrer</button>
+      @if (formulaire.id) { <button type="button" class="secondaire" (click)="annuler()">Annuler</button> }
+    </div>
+  </form>
+
+  <div>
+    <form class="filtres" (ngSubmit)="charger()">
+      <label>Type
+        <select name="filtreType" [(ngModel)]="filtres.type" (ngModelChange)="charger()">
+          <option value="">Tous</option>
+          @for (t of codesTypes; track t) { <option [value]="t">{{ types[t].nom }}</option> }
+        </select>
+      </label>
+      <label>Parcelle
+        <select name="filtreParcelle" [(ngModel)]="filtres.parcelleId" (ngModelChange)="charger()">
+          <option [ngValue]="null">Toutes</option>
+          @for (p of parcelles(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+        </select>
+      </label>
+      <label>Localisation <input name="recherche" type="search" [(ngModel)]="filtres.recherche"></label>
+      <button class="secondaire">Rechercher</button>
+    </form>
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Type</th><th>Parcelle</th><th>Localisation</th><th>Actions</th></tr></thead>
+        <tbody>
+          @for (c of capteurs(); track c.id) {
+            <tr>
+              <td>{{ types[c.type].nom }}</td>
+              <td>{{ nomParcelle(c.parcelleId) }}</td>
+              <td>{{ c.localisation }}</td>
+              <td class="boutons">
+                <button class="lien" (click)="modifier(c)" [attr.aria-label]="'Modifier ' + c.localisation">Modifier</button>
+                <button class="lien danger" (click)="supprimer(c)" [attr.aria-label]="'Supprimer ' + c.localisation">Supprimer</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="vide">{{ capteurs() ? 'Aucun capteur trouvé.' : erreur() ? '' : 'Chargement…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

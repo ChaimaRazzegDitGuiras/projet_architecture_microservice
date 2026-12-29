@@ -1,0 +1,12 @@
+<header class="entete">
+  <a class="marque" routerLink="/"><img src="favicon.svg" alt="" width="32" height="32"> Irrigation des oliveraies</a>
+  <nav aria-label="Menu principal">
+    @for (lien of liens; track lien.chemin) {
+      <a [routerLink]="lien.chemin" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page">{{ lien.nom }}</a>
+    }
+  </nav>
+</header>
+<main>
+  <router-outlet />
+</main>
