@@ -1,0 +1,143 @@
+name: irrigation
+
+# Dans Docker, "localhost" designe le conteneur lui-meme : ces variables
+# remplacent les adresses localhost venant de Config Server.
+x-java: &java
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+  JAVA_TOOL_OPTIONS: -Xmx160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+  TZ: Africa/Tunis
+  # Trouver les services en quelques secondes au lieu d'une minute environ
+  EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: 3000
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 5
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+
+x-metier: &metier
+  <<: *java
+  SPRING_DATASOURCE_USERNAME: root
+  DB_PASSWORD: ${DB_PASSWORD:?Creer le fichier .env}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?Creer le fichier .env}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Creer le fichier .env}
+
+x-sante: &sante
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 150s
+  start_interval: 3s
+
+services:
+  mysql:
+    image: mysql:8.0
+    command: --innodb-buffer-pool-size=64M --performance-schema=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Creer le fichier .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    mem_limit: 512m
+    healthcheck:
+      <<: *sante
+      # TCP : MySQL ne l'ouvre qu'une fois son initialisation terminee
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Creer le fichier .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Creer le fichier .env}
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    mem_limit: 512m
+    healthcheck:
+      <<: *sante
+      # Simple test du port : pas de commande Erlang lancee en root au demarrage
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/5672'"]
+
+  config-server:
+    build: ../backend/config-server
+    image: irrigation/config-server
+    environment:
+      <<: *java
+    mem_limit: 384m
+    healthcheck:
+      <<: *sante
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+
+  eureka-server:
+    build: ../backend/eureka-server
+    image: irrigation/eureka-server
+    environment:
+      <<: *java
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+    ports:
+      - "127.0.0.1:8761:8761"
+    mem_limit: 384m
+    depends_on:
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *sante
+      test: ["CMD", "curl", "-fs", "http://localhost:8761/actuator/health"]
+
+  gateway-service:
+    build: ../backend/gateway-service
+    image: irrigation/gateway-service
+    environment:
+      <<: *java
+      EUREKA_INSTANCE_HOSTNAME: gateway-service
+    ports:
+      - "127.0.0.1:9999:9999"
+    mem_limit: 384m
+    depends_on:
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *sante
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/actuator/health"]
+
+  collecte-service:
+    build: ../backend/collecte-service
+    image: irrigation/collecte-service
+    environment:
+      <<: *metier
+      EUREKA_INSTANCE_HOSTNAME: collecte-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/collecte_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    mem_limit: 448m
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *sante
+      test: ["CMD", "curl", "-fs", "http://localhost:9090/actuator/health"]
+
+  analyse-service:
+    build: ../backend/analyse-service
+    image: irrigation/analyse-service
+    environment:
+      <<: *metier
+      EUREKA_INSTANCE_HOSTNAME: analyse-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/analyse_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    mem_limit: 448m
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *sante
+      test: ["CMD", "curl", "-fs", "http://localhost:9091/actuator/health"]
+
+  frontend:
+    build: ../frontend
+    image: irrigation/frontend
+    ports:
+      - "127.0.0.1:4200:80"
+    mem_limit: 64m
+    depends_on:
+      gateway-service: { condition: service_healthy }
+
+volumes:
+  mysql-data:
+  rabbitmq-data:
