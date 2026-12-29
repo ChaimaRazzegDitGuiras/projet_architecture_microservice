@@ -3,7 +3,9 @@ package tn.itbs.irrigation.collecte.services;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import tn.itbs.irrigation.collecte.dtos.ObservationDto;
 import tn.itbs.irrigation.collecte.entities.Capteur;
 import tn.itbs.irrigation.collecte.entities.Observation;
 import tn.itbs.irrigation.collecte.entities.TypeCapteur;
+import tn.itbs.irrigation.collecte.events.ObservationOliveraieCreee;
 import tn.itbs.irrigation.collecte.repositories.CapteurRepository;
 import tn.itbs.irrigation.collecte.repositories.ObservationRepository;
 
@@ -26,6 +29,7 @@ public class ObservationService {
 
 	private final ObservationRepository observationRepository;
 	private final CapteurRepository capteurRepository;
+	private final ApplicationEventPublisher evenements;
 
 	public ObservationDto ajouter(ObservationDto dto) {
 		Capteur capteur = capteurRepository.findById(dto.capteurId()).orElseThrow(
@@ -37,7 +41,9 @@ public class ObservationService {
 		observation.setValeur(dto.valeur());
 		observation.setUnite(capteur.getType().getUnite());
 		observation.setDate(dto.date() != null ? dto.date() : Instant.now());
-		return ObservationDto.toDto(observationRepository.save(observation), capteur);
+		observationRepository.save(observation);
+		evenements.publishEvent(evenement(observation, capteur));
+		return ObservationDto.toDto(observation, capteur);
 	}
 
 	@Transactional(readOnly = true)
@@ -51,6 +57,12 @@ public class ObservationService {
 	public List<ObservationDto> dernieres(Long parcelleId, int jours) {
 		Instant debut = Instant.now().minus(Duration.ofDays(jours));
 		return observationRepository.rechercher(parcelleId, null, debut, null, Pageable.unpaged()).getContent();
+	}
+
+	private ObservationOliveraieCreee evenement(Observation observation, Capteur capteur) {
+		return new ObservationOliveraieCreee(UUID.randomUUID(), ObservationOliveraieCreee.TYPE,
+				ObservationOliveraieCreee.VERSION, observation.getDate(), observation.getId(), capteur.getId(),
+				capteur.getParcelleId(), capteur.getType().name(), observation.getValeur(), observation.getUnite());
 	}
 
 	private void verifier(ObservationDto dto, TypeCapteur type) {
